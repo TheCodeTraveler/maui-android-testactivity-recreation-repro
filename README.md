@@ -3,7 +3,7 @@
 When Android recreates the headless test activity (any configuration change that the generated `TestActivity` does not declare, for example a font-scale change), a second device-test pass starts in the same process (11.0.10: `MauiTestActivity.OnCreate`; main: the recreated activity's `OnPostResume` calls the runner again, which throws), and `TestWindow.PlatformWindow` keeps returning the destroyed first activity. This is MAUI test infrastructure (`src/TestUtils`), not shipped product code. It is not on nuget.org, so it affects repos that build or vendor it.
 
 CI: [run 47430965796](https://github.com/TheCodeTraveler/maui-android-testactivity-recreation-repro/actions/runs/47430965796) (green only when the bug cases show the bug and the control and fix cases are clean, on API 36 and 34)
-Upstream issue: (to be filed)
+Upstream issue: [dotnet/maui#41317](https://github.com/dotnet/maui/issues/41317)
 
 ## Reproduce locally
 
