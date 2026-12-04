@@ -2,7 +2,7 @@
 
 When Android recreates the headless test activity (any configuration change that the generated `TestActivity` does not declare, for example a font-scale change), a second device-test pass starts in the same process (11.0.10: `MauiTestActivity.OnCreate`; main: the recreated activity's `OnPostResume` calls the runner again, which throws), and `TestWindow.PlatformWindow` keeps returning the destroyed first activity. This is MAUI test infrastructure (`src/TestUtils`), not shipped product code. It is not on nuget.org, so it affects repos that build or vendor it.
 
-CI: https://github.com/TheCodeTraveler/maui-android-testactivity-recreation-repro/actions/workflows/repro.yml (green only when the bug cases show the bug and the control and fix cases are clean, on API 36 and 34)
+CI: [run 47430965796](https://github.com/TheCodeTraveler/maui-android-testactivity-recreation-repro/actions/runs/47430965796) (green only when the bug cases show the bug and the control and fix cases are clean, on API 36 and 34)
 Upstream issue: (to be filed)
 
 ## Reproduce locally
@@ -64,7 +64,7 @@ Control and bug take the same path, including the `UiAutomation` shell command a
 
 `vendor/patched` (11.0.10) and `vendor/main-patched` (main) differ from their originals as CI prints in the job summary:
 - One pass per process: a static guard and task that a recreated activity joins. On 11.0.10 the completion source uses `RunContinuationsAsynchronously` so continuations do not run inline on the thread that completes it.
-- The recreated activity becomes `CurrentExecutionContext`. On main this is the activity's own `OnPostResume` assignment, and the instrumentation's `CurrentExecutionContext = activity;` line is deleted because it can only write a destroyed instance.
+- The recreated activity becomes `CurrentExecutionContext`. On main this is the activity's own `OnPostResume` assignment, and the instrumentation's `CurrentExecutionContext = activity;` line is deleted because it is redundant, and in the startup race it writes a destroyed instance.
 - `TestWindow` drops a destroyed cached activity.
 
 The 11.0.10 version is the same change CommunityToolkit.Maui ships. Declaring more `ConfigChanges` on the generated activity would not cover every case, because an overlay change cannot be declared.
