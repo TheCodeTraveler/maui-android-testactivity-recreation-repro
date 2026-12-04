@@ -8,7 +8,7 @@ using Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner;
 
 namespace com.example.testactivityrecreationrepro;
 
-// dotnet/maui's RunnerGenerator emits these three types into every device-test app
+// dotnet/maui's RunnerGenerator emits four Android types (MainApplication, MainActivity, TestInstrumentation, TestActivity). These are the three the headless run uses; MainActivity (the visual runner) is left out.
 // (src/TestUtils/src/DeviceTests.Runners.SourceGen/RunnerGenerator.cs, GenerateAndroidSource).
 [Application]
 public partial class TestApplication : MauiApplication

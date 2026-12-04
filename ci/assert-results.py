@@ -1,4 +1,3 @@
-"""Asserts every leg of one API level and prints a markdown table. Exits non-zero unless the bug leg shows the bug and the control and fix legs are clean."""
 import argparse
 import json
 import pathlib
@@ -26,22 +25,22 @@ def read_leg(leg):
     return json.loads(match.group(1)), pass_lines, None
 
 
-# leg -> (runner, trigger, expectations) ; each expectation is (field, expected, description)
 LEGS = {
-    "control": ("upstream", "font-scale-1.0", [
+    "control": ("upstream", "1.0", [
         ("triggerApplied", True, "font scale set to the unchanged value"),
         ("passesStarted", 1, "one test pass"),
         ("firstActivityDestroyed", False, "test activity not recreated"),
         ("testWindowIsDestroyed", False, "TestWindow.PlatformWindow is alive"),
+        ("testWindowIsFirstActivity", True, "TestWindow still returns the first activity, which is alive"),
     ]),
-    "bug": ("upstream", "font-scale-1.15", [
+    "bug": ("upstream", "1.15", [
         ("triggerApplied", True, "font scale changed"),
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 2, "BUG: a second test pass started"),
         ("testWindowIsDestroyed", True, "BUG: TestWindow.PlatformWindow is the destroyed activity"),
         ("testWindowIsFirstActivity", True, "BUG: TestWindow still returns the first activity"),
     ]),
-    "fix": ("patched", "font-scale-1.15", [
+    "fix": ("patched", "1.15", [
         ("triggerApplied", True, "font scale changed"),
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 1, "one test pass"),
@@ -52,7 +51,7 @@ LEGS = {
 
 failed = False
 lines = [f"### API {args.api}", "", "| Leg | Check | Expected | Observed | Result |", "|---|---|---|---|---|"]
-for leg, (runner, trigger, expectations) in LEGS.items():
+for leg, (runner, scale, expectations) in LEGS.items():
     result, pass_lines, problem = read_leg(leg)
     if problem:
         failed = True
@@ -64,11 +63,11 @@ for leg, (runner, trigger, expectations) in LEGS.items():
         continue
     checks = [
         ("runner", runner, result.get("runner"), "runner variant"),
-        ("trigger", trigger, f"font-scale-{result.get('fontScaleValue')}", "trigger"),
+        ("fontScaleValue", scale, result.get("fontScaleValue"), "font scale set"),
         *[(field, expected, result.get(field), description) for field, expected, description in expectations],
         ("logcat PASS_STARTED lines", result.get("passesStarted"), pass_lines, "logcat agrees with the app's own count"),
     ]
-    expected_scale = float(trigger.rsplit("-", 1)[1])
+    expected_scale = float(scale)
     checks.append(("applicationFontScale", True, abs(float(result.get("applicationFontScale", 0)) - expected_scale) < 0.01, f"application font scale is {expected_scale}"))
     for field, expected, observed, description in checks:
         ok = expected == observed

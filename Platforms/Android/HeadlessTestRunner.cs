@@ -14,7 +14,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 	{
 		public const string LogTag = "TestActivityRecreationRepro";
 
-				static readonly TimeSpan executionContextTimeout = TimeSpan.FromSeconds(30);
+		static readonly TimeSpan executionContextTimeout = TimeSpan.FromSeconds(30);
 		static readonly TimeSpan recreationTimeout = TimeSpan.FromSeconds(30);
 		static readonly TimeSpan strayPassGracePeriod = TimeSpan.FromSeconds(8);
 
@@ -52,7 +52,6 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 
 		async Task<string> RunProbeAsync()
 		{
-			var trigger = MauiTestInstrumentation.Current.Arguments?.GetString("trigger") ?? "none";
 			var fontScaleValue = MauiTestInstrumentation.Current.Arguments?.GetString("font_scale") ?? "1.0";
 			try
 			{
@@ -75,7 +74,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 				var fontScale = global::Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 0f;
 
 				return string.Create(CultureInfo.InvariantCulture,
-					$"{{\"runner\":\"{RunnerVariant}\",\"trigger\":\"{trigger}\",\"fontScaleValue\":\"{fontScaleValue}\",\"triggerApplied\":{Json(triggerApplied)}," +
+					$"{{\"runner\":\"{RunnerVariant}\",\"fontScaleValue\":\"{fontScaleValue}\",\"triggerApplied\":{Json(triggerApplied)}," +
 					$"\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
 					$"\"firstActivityDestroyed\":{Json(windowBefore.IsDestroyed)}," +
 					$"\"testWindowIsDestroyed\":{Json(windowAfter.IsDestroyed)}," +
@@ -86,7 +85,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 			{
 				var message = exception.Message.Replace("\\", "\\\\").Replace("\"", "'").Replace("\n", " ").Replace("\r", " ");
 				return string.Create(CultureInfo.InvariantCulture,
-					$"{{\"runner\":\"{RunnerVariant}\",\"trigger\":\"{trigger}\",\"fontScaleValue\":\"{fontScaleValue}\",\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
+					$"{{\"runner\":\"{RunnerVariant}\",\"fontScaleValue\":\"{fontScaleValue}\",\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
 					$"\"error\":\"{exception.GetType().Name}: {message}\",\"pid\":{Process.MyPid()}}}");
 			}
 		}

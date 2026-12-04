@@ -12,10 +12,13 @@ Needs an x86_64 emulator (API 34 or 36) visible to `adb`, and the `maui-android`
 ```bash
 dotnet build TestActivityRecreationRepro.csproj -c Release -f net11.0-android
 adb install -r bin/Release/net11.0-android/android-x64/*-Signed.apk
-adb shell am instrument -w -r -e trigger font-scale -e font_scale 1.15 \
+adb shell settings put system font_scale 1.0
+adb shell am instrument -w -r -e font_scale 1.15 \
   com.example.testactivityrecreationrepro/com.example.testactivityrecreationrepro.TestInstrumentation
 adb shell settings put system font_scale 1.0
 ```
+
+Expected line in the output: `INSTRUMENTATION_RESULT: repro-result=` with `"passesStarted":2` and `"testWindowIsDestroyed":true`.
 
 Use `-e font_scale 1.0` for the control. Build with `-p:PatchedRunner=true` for the fix. CI does all three.
 
@@ -30,7 +33,7 @@ Pinned: .NET SDK 11.0.100, Microsoft.Maui.Controls 11.0.10, runner sources from 
 
 ## Legs
 
-All three run the same probe app. The probe starts a pass, caches `TestWindow.PlatformWindow`, waits for the instrumentation's execution context, runs `settings put system font_scale <value>` through its `UiAutomation`, waits for the first activity to be destroyed, waits 8 s for a stray pass, then reports.
+All three run the same probe app. The activity's `OnCreate` starts the pass. The probe waits for the instrumentation's execution context, caches `TestWindow.PlatformWindow`, runs `settings put system font_scale <value>` through its `UiAutomation`, waits up to 30 s for the first activity to be destroyed, waits 8 s for a stray pass, then reports.
 
 | Leg | Runner | `font_scale` set | Asserted |
 |---|---|---|---|
@@ -38,9 +41,9 @@ All three run the same probe app. The probe starts a pass, caches `TestWindow.Pl
 | bug | upstream | 1.15 | activity recreated, 2 passes, `TestWindow` returns the destroyed activity |
 | fix | patched | 1.15 | activity recreated, 1 pass, `TestWindow` returns the new activity |
 
-Control and bug take the same path, including the `UiAutomation` shell command and the destroy wait, and differ only by the font scale value (1.0 changes nothing). Every leg fails when its probe result is missing, when the runner variant or trigger does not match, or when logcat disagrees with the app's own pass count. The workflow is green only when the bug leg shows the bug and the control and fix legs are clean, on API 36 and 34. Each job summary lists expected against observed per check.
+Control and bug take the same path, including the `UiAutomation` shell command and the destroy wait, and differ only by the font scale value (1.0 changes nothing). Every leg fails when its probe result is missing, when the runner variant does not match, when the probe reports an error, when logcat disagrees with the app's own pass count, or when any check differs from its expected value. The workflow is green only when the bug leg shows the bug and the control and fix legs are clean, on API 36 and 34. Each job summary lists expected against observed per check.
 
-`vendor/upstream` is the dotnet/maui `11.0.10` source, verbatim; the first CI step diffs it against GitHub. The runner's xUnit part is replaced by `Platforms/Android/HeadlessTestRunner.cs`, a stand-in that counts passes, because the defect is in the activity, instrumentation and `TestWindow` code. The three types that `RunnerGenerator` emits (`TestApplication`, `TestInstrumentation`, `TestActivity`, same `ConfigurationChanges`) are in `Platforms/Android/GeneratedEquivalents.cs`.
+`vendor/upstream` is the dotnet/maui `11.0.10` source, verbatim; a CI step diffs it against GitHub. The runner's xUnit part is replaced by `Platforms/Android/HeadlessTestRunner.cs`, a stand-in that counts passes, because the defect is in the activity, instrumentation and `TestWindow` code. `RunnerGenerator` emits four Android types: `MainApplication`, `MainActivity` (the visual runner), `TestInstrumentation` and `TestActivity`. The three that the headless run uses are in `Platforms/Android/GeneratedEquivalents.cs`, under the names `TestApplication`, `TestInstrumentation` and `TestActivity` with the same `ConfigurationChanges`; `MainActivity` is left out.
 
 ## Root cause
 
@@ -50,7 +53,7 @@ Control and bug take the same path, including the `UiAutomation` shell command a
 
 ## Recommended fix
 
-`vendor/patched` (the same change CommunityToolkit.Maui ships): one pass per process (a static task that a recreated activity joins), the recreated activity becomes `CurrentExecutionContext`, and `TestWindow` drops a destroyed cached activity. CI prints the diff in the job summary. Declaring more `ConfigChanges` on the generated activity would not cover every case, because an overlay change cannot be declared.
+`vendor/patched` (the same change CommunityToolkit.Maui ships): one pass per process (a static task that a recreated activity joins; its completion source uses `RunContinuationsAsynchronously` so continuations do not run inline on the thread that completes it), the recreated activity becomes `CurrentExecutionContext`, and `TestWindow` drops a destroyed cached activity. CI prints the diff in the job summary. Declaring more `ConfigChanges` on the generated activity would not cover every case, because an overlay change cannot be declared.
 
 ## License
 

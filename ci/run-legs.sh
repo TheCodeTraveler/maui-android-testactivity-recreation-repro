@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the control, bug and fix legs on the booted emulator and collects logs per leg.
 set -u -o pipefail
 
 api="${1:?usage: run-legs.sh <api-level>}"
@@ -34,7 +33,7 @@ run_leg() {
     sleep 2
     adb logcat -c
     echo "leg=$leg font_scale=$font_scale"
-    timeout 240 adb shell am instrument -w -r -e trigger "font-scale" -e font_scale "$font_scale" "$instrumentation" > "$dir/instrument.txt" 2>&1
+    timeout 240 adb shell am instrument -w -r -e font_scale "$font_scale" "$instrumentation" > "$dir/instrument.txt" 2>&1
     echo "$?" > "$dir/instrument-exit.txt"
     adb logcat -d > "$dir/logcat.txt"
     adb logcat -d -s TestActivityRecreationRepro:I > "$dir/repro.txt"

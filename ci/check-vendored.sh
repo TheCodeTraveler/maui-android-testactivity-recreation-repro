@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Proves vendor/upstream is dotnet/maui 11.0.10 verbatim and prints the fix as a diff.
 set -u -o pipefail
 
 tag="11.0.10"
