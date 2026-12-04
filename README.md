@@ -18,7 +18,7 @@ adb shell am instrument -w -r -e font_scale 1.15 \
 adb shell settings put system font_scale 1.0
 ```
 
-Expected line in the output: `INSTRUMENTATION_RESULT: repro-result=` with `"passesStarted":2` and `"testWindowIsDestroyed":true`.
+With the bug, the output contains `INSTRUMENTATION_RESULT: repro-result=` with `"passesStarted":2` and `"testWindowIsDestroyed":true`.
 
 Use `-e font_scale 1.0` for the control. Build with `-p:PatchedRunner=true` for the fix. CI does all three.
 
