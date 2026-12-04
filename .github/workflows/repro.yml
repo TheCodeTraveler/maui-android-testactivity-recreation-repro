@@ -29,7 +29,7 @@ jobs:
             -   name: Checkout code
                 uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            -   name: Run the vendored-source check against dotnet/maui 11.0.10
+            -   name: Run the vendored-source check against dotnet/maui 11.0.10 and main
                 run: bash ci/check-vendored.sh
 
             -   name: Setup .NET SDK
@@ -46,17 +46,14 @@ jobs:
             -   name: Install .NET Android workload
                 run: dotnet workload install maui-android
 
-            -   name: Build the APK with the upstream runner
+            -   name: Build the four APKs (upstream, patched, main, main-patched)
                 run: |
-                    dotnet build TestActivityRecreationRepro.csproj -c Release -f net11.0-android
                     mkdir -p apks
-                    cp "$(find bin/Release -name '*-Signed.apk' | head -1)" apks/upstream.apk
-
-            -   name: Build the APK with the patched runner
-                run: |
-                    rm -rf bin obj
-                    dotnet build TestActivityRecreationRepro.csproj -c Release -f net11.0-android -p:PatchedRunner=true
-                    cp "$(find bin/Release -name '*-Signed.apk' | head -1)" apks/patched.apk
+                    for runner in upstream patched main main-patched; do
+                        rm -rf bin obj
+                        dotnet build TestActivityRecreationRepro.csproj -c Release -f net11.0-android -p:RunnerVersion=$runner
+                        cp "$(find bin/Release -name '*-Signed.apk' | head -1)" "apks/$runner.apk"
+                    done
 
             -   name: Setup KVM
                 run: |
@@ -65,8 +62,8 @@ jobs:
                     sudo udevadm trigger --name-match=kvm --settle
                     test -r /dev/kvm && test -w /dev/kvm || { echo '::error::/dev/kvm is not usable.'; exit 1; }
 
-            -   name: Run the control, bug and fix cases on an API ${{ matrix.api }} emulator
-                timeout-minutes: 30
+            -   name: Run the six cases on an API ${{ matrix.api }} emulator
+                timeout-minutes: 45
                 uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
                 with:
                     api-level: ${{ matrix.api }}
@@ -80,7 +77,7 @@ jobs:
                     disable-animations: true
                     script: bash ci/run-cases.sh ${{ matrix.api }}
 
-            -   name: Assert the bug case shows the bug and the control and fix cases are clean
+            -   name: Assert the bug cases show the bug and the control and fix cases are clean
                 if: always()
                 run: |
                     python3 -I ci/assert-results.py --api ${{ matrix.api }} --dir artifacts/api-${{ matrix.api }} | tee -a "$GITHUB_STEP_SUMMARY"
@@ -105,6 +102,6 @@ jobs:
                     {
                         echo '### Verdict'
                         echo
-                        echo 'Green only when the bug case shows the bug and the control and fix cases are clean on every API level. Result of every API level: `${{ needs.api-level.result }}`.'
+                        echo 'Green only when the bug cases show the bug and the control and fix cases are clean on every API level. Result of every API level: `${{ needs.api-level.result }}`.'
                     } | tee -a "$GITHUB_STEP_SUMMARY"
                     test '${{ needs.api-level.result }}' = 'success'

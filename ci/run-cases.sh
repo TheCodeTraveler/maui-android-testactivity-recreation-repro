@@ -13,6 +13,9 @@ adb shell getprop ro.build.version.sdk | tr -d '\r' > "$out/sdk.txt"
     echo "dotnet: $(dotnet --version)"
     echo "maui-controls: $(python3 -I -c "import json; print(next((k.split('/')[1] for k in json.load(open('obj/project.assets.json'))['libraries'] if k.lower().startswith('microsoft.maui.controls/')), '?'))")"
     echo "fingerprint: $(adb shell getprop ro.build.fingerprint | tr -d '\r')"
+    echo "android runtime in the APK: $(unzip -l apks/upstream.apk | grep -Eo 'libcoreclr[A-Za-z0-9_.-]*|libmonosgen[A-Za-z0-9_.-]*' | sort -u | tr '\n' ' ')"
+    echo "--- dotnet workload --info"
+    dotnet workload --info
 } > "$out/versions.txt" 2>&1 || true
 
 adb shell input keyevent KEYCODE_WAKEUP
@@ -42,14 +45,18 @@ run_case() {
 }
 
 status=0
-install_apk apks/upstream.apk "$out/install-upstream.txt" || status=1
-if [ "$status" -eq 0 ]; then
-    run_case control 1.0
-    run_case bug 1.15
-fi
+install_and_run() {
+    local apk_name="$1"
+    shift
+    install_apk "apks/$apk_name.apk" "$out/install-$apk_name.txt" || { status=1; return; }
+    while [ "$#" -gt 0 ]; do
+        run_case "$1" "$2"
+        shift 2
+    done
+}
 
-install_apk apks/patched.apk "$out/install-patched.txt" || status=1
-if [ "$status" -eq 0 ]; then
-    run_case fix 1.15
-fi
+install_and_run upstream control 1.0 bug 1.15
+install_and_run patched fix 1.15
+install_and_run main control-main 1.0 bug-main 1.15
+install_and_run main-patched fix-main 1.15
 exit "$status"

@@ -15,9 +15,13 @@ public static class MauiProgram
 		builder.UseMauiApp<App>();
 		builder.Services.AddSingleton(new TestOptions());
 		builder.Services.AddSingleton(new HeadlessRunnerOptions());
+#if MAIN_RUNNER
+		builder.Services.AddSingleton<HeadlessTestRunner>();
+#else
 		builder.Services.AddTransient(services => new HeadlessTestRunner(
 			services.GetRequiredService<HeadlessRunnerOptions>(),
 			services.GetRequiredService<TestOptions>()));
+#endif
 		return builder.Build();
 	}
 }
