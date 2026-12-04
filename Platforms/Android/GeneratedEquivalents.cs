@@ -18,6 +18,12 @@ public partial class TestApplication : MauiApplication
 	{
 	}
 
+	public override void OnCreate()
+	{
+		base.OnCreate();
+		ReproProbe.TrackTestActivities(this);
+	}
+
 	protected override MauiApp CreateMauiApp() => TestActivityRecreationRepro.MauiProgram.CreateMauiApp();
 }
 

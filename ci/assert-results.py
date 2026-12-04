@@ -11,8 +11,24 @@ args = parser.parse_args()
 root = pathlib.Path(args.dir)
 
 
+def instrument_problem(folder):
+    try:
+        text = (folder / "instrument.txt").read_text(errors="replace")
+    except FileNotFoundError:
+        return "no instrument.txt"
+    error = re.search(r"^INSTRUMENTATION_RESULT: error=(.*)$", text, re.MULTILINE) or re.search(r"\berror=(.*)", text)
+    if error:
+        return "instrumentation error: " + error.group(1).strip()
+    if not re.search(r"^INSTRUMENTATION_CODE: -1\s*$", text, re.MULTILINE):
+        return "instrumentation did not finish with INSTRUMENTATION_CODE: -1"
+    return None
+
+
 def read_case(case_name):
     folder = root / case_name
+    problem = instrument_problem(folder)
+    if problem:
+        return None, 0, problem
     try:
         logcat = (folder / "repro.txt").read_text(errors="replace")
     except FileNotFoundError:
@@ -24,8 +40,14 @@ def read_case(case_name):
     return json.loads(match.group(1)), pass_lines, None
 
 
+ALIVE_CHECKS = [
+    ("executionContextIsAlive", True, "instrumentation's CurrentExecutionContext is alive"),
+    ("liveTestActivities", 1, "exactly one live test activity"),
+]
+
+
 def control_checks():
-    return [
+    return ALIVE_CHECKS + [
         ("passesStarted", 1, "one test pass"),
         ("firstActivityDestroyed", False, "test activity not recreated"),
         ("testWindowIsDestroyed", False, "TestWindow.PlatformWindow is alive"),
@@ -33,8 +55,10 @@ def control_checks():
     ]
 
 
-def bug_checks(second_pass_text):
+def bug_checks(second_pass_text, live_activities):
     return [
+        ("executionContextIsAlive", False, "BUG: instrumentation's CurrentExecutionContext is the destroyed activity"),
+        *live_activities,
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 2, second_pass_text),
         ("testWindowIsDestroyed", True, "BUG: TestWindow.PlatformWindow is the destroyed activity"),
@@ -43,7 +67,7 @@ def bug_checks(second_pass_text):
 
 
 def fix_checks():
-    return [
+    return ALIVE_CHECKS + [
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 1, "one test pass"),
         ("testWindowIsDestroyed", False, "TestWindow.PlatformWindow is alive"),
@@ -53,10 +77,10 @@ def fix_checks():
 
 CASES = {
     "control": ("upstream", "1.0", control_checks()),
-    "bug": ("upstream", "1.15", bug_checks("BUG: a second test pass started")),
+    "bug": ("upstream", "1.15", bug_checks("BUG: a second test pass started", [])),
     "fix": ("patched", "1.15", fix_checks()),
     "control-main": ("main", "1.0", control_checks()),
-    "bug-main": ("main", "1.15", bug_checks("BUG: a second test run started (the real runner throws 'already started' here)")),
+    "bug-main": ("main", "1.15", bug_checks("BUG: a second test run started (the real runner throws 'already started' here)", [("liveTestActivities", 0, "the recreated activity finished itself after the runner threw")])),
     "fix-main": ("main-patched", "1.15", fix_checks()),
 }
 

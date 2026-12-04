@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using Android.App;
 using Android.OS;
 using Android.Util;
 
@@ -14,9 +15,34 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 
 		static readonly TimeSpan executionContextTimeout = TimeSpan.FromSeconds(30);
 		static readonly TimeSpan recreationTimeout = TimeSpan.FromSeconds(30);
+		static readonly TimeSpan startActivityGracePeriod = TimeSpan.FromSeconds(6);
 		static readonly TimeSpan strayPassGracePeriod = TimeSpan.FromSeconds(8);
 
 		static int passesStarted;
+		static int liveTestActivities;
+
+		public static void TrackTestActivities(global::Android.App.Application application) =>
+			application.RegisterActivityLifecycleCallbacks(new TestActivityTracker());
+
+		sealed class TestActivityTracker : Java.Lang.Object, global::Android.App.Application.IActivityLifecycleCallbacks
+		{
+			public void OnActivityCreated(Activity activity, Bundle? savedInstanceState) => Record(activity, "CREATED", 1);
+			public void OnActivityDestroyed(Activity activity) => Record(activity, "DESTROYED", -1);
+			public void OnActivityPaused(Activity activity) { }
+			public void OnActivityResumed(Activity activity) { }
+			public void OnActivitySaveInstanceState(Activity activity, Bundle outState) { }
+			public void OnActivityStarted(Activity activity) { }
+			public void OnActivityStopped(Activity activity) { }
+
+			static void Record(Activity activity, string lifecycleEvent, int change)
+			{
+				if (activity is not MauiTestActivity)
+					return;
+
+				var live = Interlocked.Add(ref liveTestActivities, change);
+				Log.Info(LogTag, $"ACTIVITY_{lifecycleEvent} hash={activity.GetHashCode()} live={live}");
+			}
+		}
 
 		public static int StartPass()
 		{
@@ -37,7 +63,11 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 			var fontScaleValue = MauiTestInstrumentation.Current.Arguments?.GetString("font_scale") ?? "1.0";
 			try
 			{
-				// 11.0.10 assigns CurrentExecutionContext only after StartActivitySync returns, which can be after this code starts.
+				// StartActivitySync must have returned before the font scale changes, or the recreated activity is handed back to the instrumentation. The 6 s is longer than Android's 5 s wait for the enter animation.
+				await Task.Run(() => MauiTestInstrumentation.Current.WaitForIdleSync());
+				await Task.Delay(startActivityGracePeriod);
+
+				// 11.0.10 assigns CurrentExecutionContext only after StartActivitySync returns.
 				await WaitUntilAsync(() => MauiTestInstrumentation.Current.CurrentExecutionContext is not null, executionContextTimeout);
 				if (MauiTestInstrumentation.Current.CurrentExecutionContext is null)
 					throw new TimeoutException("MauiTestInstrumentation.CurrentExecutionContext was not set within 30 s.");
@@ -51,6 +81,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 				await Task.Delay(strayPassGracePeriod);
 
 				var windowAfter = TestWindow.PlatformWindow;
+				var executionContextIsAlive = MauiTestInstrumentation.Current.CurrentExecutionContext is not Activity executionActivity || !executionActivity.IsDestroyed;
 				var fontScale = global::Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 0f;
 
 				return string.Create(CultureInfo.InvariantCulture,
@@ -59,6 +90,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 					$"\"firstActivityDestroyed\":{Json(windowBefore.IsDestroyed)}," +
 					$"\"testWindowIsDestroyed\":{Json(windowAfter.IsDestroyed)}," +
 					$"\"testWindowIsFirstActivity\":{Json(ReferenceEquals(windowBefore, windowAfter))}," +
+					$"\"executionContextIsAlive\":{Json(executionContextIsAlive)},\"liveTestActivities\":{Volatile.Read(ref liveTestActivities)}," +
 					$"\"applicationFontScale\":{fontScale},\"pid\":{Process.MyPid()}}}");
 			}
 			catch (Exception exception)

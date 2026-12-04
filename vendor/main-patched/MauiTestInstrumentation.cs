@@ -55,7 +55,6 @@ public abstract class MauiTestInstrumentation : Instrumentation
 				intent.AddFlags(ActivityFlags.NewTask);
 				var activity = StartActivitySync(intent) as MauiTestActivity
 					?? throw new InvalidOperationException("The Android test activity did not start.");
-				CurrentExecutionContext = activity;
 				result = await activity.Completion.Task;
 			}
 			else
