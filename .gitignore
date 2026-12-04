@@ -1,0 +1,6 @@
+bin/
+obj/
+artifacts/
+results/
+__pycache__/
+apks/

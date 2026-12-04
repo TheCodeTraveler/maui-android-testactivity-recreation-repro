@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <MauiVersion>11.0.10</MauiVersion>
+    <SingleProject>true</SingleProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.example.testactivityrecreationrepro</ApplicationId>
+    <ApplicationTitle>TestActivityRecreationRepro</ApplicationTitle>
+    <RuntimeIdentifier>android-x64</RuntimeIdentifier>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <SkipValidateMauiImplicitPackageReferences>true</SkipValidateMauiImplicitPackageReferences>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- TestWindow.cs picks its Android PlatformView alias with this symbol; dotnet/maui defines it in its own build. -->
+    <DefineConstants>$(DefineConstants);MONOANDROID</DefineConstants>
+    <RunnerSourceFolder>vendor/upstream</RunnerSourceFolder>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PatchedRunner)' == 'true'">
+    <RunnerSourceFolder>vendor/patched</RunnerSourceFolder>
+    <DefineConstants>$(DefineConstants);PATCHED_RUNNER</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="vendor/**" />
+    <Compile Include="$(RunnerSourceFolder)/MauiTestActivity.cs" />
+    <Compile Include="$(RunnerSourceFolder)/MauiTestInstrumentation.cs" />
+    <Compile Include="$(RunnerSourceFolder)/TestWindow.cs" />
+    <Compile Include="vendor/upstream/TestServices.cs" />
+    <Compile Include="vendor/upstream/TestOptions.cs" />
+    <Compile Include="vendor/upstream/HeadlessRunnerOptions.cs" />
+  </ItemGroup>
+</Project>
