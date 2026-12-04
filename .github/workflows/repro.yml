@@ -17,7 +17,7 @@ env:
     DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
 
 jobs:
-    leg:
+    api-level:
         name: api-${{ matrix.api }}
         runs-on: ubuntu-24.04
         timeout-minutes: 75
@@ -65,7 +65,7 @@ jobs:
                     sudo udevadm trigger --name-match=kvm --settle
                     test -r /dev/kvm && test -w /dev/kvm || { echo '::error::/dev/kvm is not usable.'; exit 1; }
 
-            -   name: Run the control, bug and fix legs on an API ${{ matrix.api }} emulator
+            -   name: Run the control, bug and fix cases on an API ${{ matrix.api }} emulator
                 timeout-minutes: 30
                 uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
                 with:
@@ -78,9 +78,9 @@ jobs:
                     force-avd-creation: false
                     emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
                     disable-animations: true
-                    script: bash ci/run-legs.sh ${{ matrix.api }}
+                    script: bash ci/run-cases.sh ${{ matrix.api }}
 
-            -   name: Assert the bug leg shows the bug and the control and fix legs are clean
+            -   name: Assert the bug case shows the bug and the control and fix cases are clean
                 if: always()
                 run: |
                     python3 -I ci/assert-results.py --api ${{ matrix.api }} --dir artifacts/api-${{ matrix.api }} | tee -a "$GITHUB_STEP_SUMMARY"
@@ -96,7 +96,7 @@ jobs:
 
     verdict:
         name: verdict
-        needs: leg
+        needs: api-level
         if: always()
         runs-on: ubuntu-24.04
         steps:
@@ -105,6 +105,6 @@ jobs:
                     {
                         echo '### Verdict'
                         echo
-                        echo 'Green only when the bug leg shows the bug and the control and fix legs are clean on every API level. Result of all legs: `${{ needs.leg.result }}`.'
+                        echo 'Green only when the bug case shows the bug and the control and fix cases are clean on every API level. Result of every API level: `${{ needs.api-level.result }}`.'
                     } | tee -a "$GITHUB_STEP_SUMMARY"
-                    test '${{ needs.leg.result }}' = 'success'
+                    test '${{ needs.api-level.result }}' = 'success'

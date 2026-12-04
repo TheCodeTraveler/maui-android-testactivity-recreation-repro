@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u -o pipefail
 
-api="${1:?usage: run-legs.sh <api-level>}"
+api="${1:?usage: run-cases.sh <api-level>}"
 package="com.example.testactivityrecreationrepro"
 instrumentation="$package/$package.TestInstrumentation"
 out="artifacts/api-$api"
@@ -24,15 +24,15 @@ install_apk() {
     timeout 300 adb install -r "$apk" > "$log" 2>&1 || { sleep 10; timeout 300 adb install -r "$apk" > "$log" 2>&1; } || { cat "$log"; return 1; }
 }
 
-run_leg() {
-    local leg="$1" font_scale="$2"
-    local dir="$out/$leg"
+run_case() {
+    local case_name="$1" font_scale="$2"
+    local dir="$out/$case_name"
     mkdir -p "$dir"
     adb shell settings put system font_scale 1.0
     adb shell am force-stop "$package"
     sleep 2
     adb logcat -c
-    echo "leg=$leg font_scale=$font_scale"
+    echo "case=$case_name font_scale=$font_scale"
     timeout 240 adb shell am instrument -w -r -e font_scale "$font_scale" "$instrumentation" > "$dir/instrument.txt" 2>&1
     echo "$?" > "$dir/instrument-exit.txt"
     adb logcat -d > "$dir/logcat.txt"
@@ -44,12 +44,12 @@ run_leg() {
 status=0
 install_apk apks/upstream.apk "$out/install-upstream.txt" || status=1
 if [ "$status" -eq 0 ]; then
-    run_leg control 1.0
-    run_leg bug 1.15
+    run_case control 1.0
+    run_case bug 1.15
 fi
 
 install_apk apks/patched.apk "$out/install-patched.txt" || status=1
 if [ "$status" -eq 0 ]; then
-    run_leg fix 1.15
+    run_case fix 1.15
 fi
 exit "$status"

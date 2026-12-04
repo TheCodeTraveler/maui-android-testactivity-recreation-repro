@@ -31,17 +31,17 @@ Use `-e font_scale 1.0` for the control. Build with `-p:PatchedRunner=true` for 
 
 Pinned: .NET SDK 11.0.100, Microsoft.Maui.Controls 11.0.10, runner sources from dotnet/maui tag `11.0.10` (`5e4acac29f253a7e969c2bf0f6479eb110783be2`); `main` has the same code.
 
-## Legs
+## Cases
 
 All three run the same probe app. The activity's `OnCreate` starts the pass. The probe waits for the instrumentation's execution context, caches `TestWindow.PlatformWindow`, runs `settings put system font_scale <value>` through its `UiAutomation`, waits up to 30 s for the first activity to be destroyed, waits 8 s for a stray pass, then reports.
 
-| Leg | Runner | `font_scale` set | Asserted |
+| Case | Runner | `font_scale` set | Asserted |
 |---|---|---|---|
 | control | upstream | 1.0 (unchanged) | 1 pass, activity not recreated, window alive |
 | bug | upstream | 1.15 | activity recreated, 2 passes, `TestWindow` returns the destroyed activity |
 | fix | patched | 1.15 | activity recreated, 1 pass, `TestWindow` returns the new activity |
 
-Control and bug take the same path, including the `UiAutomation` shell command and the destroy wait, and differ only by the font scale value (1.0 changes nothing). Every leg fails when its probe result is missing, when the runner variant does not match, when the probe reports an error, when logcat disagrees with the app's own pass count, or when any check differs from its expected value. The workflow is green only when the bug leg shows the bug and the control and fix legs are clean, on API 36 and 34. Each job summary lists expected against observed per check.
+Control and bug take the same path, including the `UiAutomation` shell command and the destroy wait, and differ only by the font scale value (1.0 changes nothing). Every case fails when its probe result is missing, when the runner variant does not match, when the probe reports an error, when logcat disagrees with the app's own pass count, or when any check differs from its expected value. The workflow is green only when the bug case shows the bug and the control and fix cases are clean, on API 36 and 34. Each job summary lists expected against observed per check.
 
 `vendor/upstream` is the dotnet/maui `11.0.10` source, verbatim; a CI step diffs it against GitHub. The runner's xUnit part is replaced by `Platforms/Android/HeadlessTestRunner.cs`, a stand-in that counts passes, because the defect is in the activity, instrumentation and `TestWindow` code. `RunnerGenerator` emits four Android types: `MainApplication`, `MainActivity` (the visual runner), `TestInstrumentation` and `TestActivity`. The three that the headless run uses are in `Platforms/Android/GeneratedEquivalents.cs`, under the names `TestApplication`, `TestInstrumentation` and `TestActivity` with the same `ConfigurationChanges`; `MainActivity` is left out.
 

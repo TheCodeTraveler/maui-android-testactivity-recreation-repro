@@ -63,7 +63,7 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 				var windowBefore = TestWindow.PlatformWindow;
 				var triggerApplied = false;
 
-				// Both legs take this same path; the control passes the font scale that is already set, so nothing changes.
+				// The bug and control cases take this same path; the control passes the font scale that is already set, so nothing changes.
 				await Task.Run(() => RunShellCommand($"settings put system font_scale {fontScaleValue}"));
 				triggerApplied = true;
 				await WaitUntilAsync(() => windowBefore.IsDestroyed, recreationTimeout);
