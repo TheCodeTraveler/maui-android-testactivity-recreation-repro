@@ -28,19 +28,20 @@ def read_leg(leg):
 
 # leg -> (runner, trigger, expectations) ; each expectation is (field, expected, description)
 LEGS = {
-    "control": ("upstream", "none", [
+    "control": ("upstream", "font-scale-1.0", [
+        ("triggerApplied", True, "font scale set to the unchanged value"),
         ("passesStarted", 1, "one test pass"),
         ("firstActivityDestroyed", False, "test activity not recreated"),
         ("testWindowIsDestroyed", False, "TestWindow.PlatformWindow is alive"),
     ]),
-    "bug": ("upstream", "font-scale", [
+    "bug": ("upstream", "font-scale-1.15", [
         ("triggerApplied", True, "font scale changed"),
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 2, "BUG: a second test pass started"),
         ("testWindowIsDestroyed", True, "BUG: TestWindow.PlatformWindow is the destroyed activity"),
         ("testWindowIsFirstActivity", True, "BUG: TestWindow still returns the first activity"),
     ]),
-    "fix": ("patched", "font-scale", [
+    "fix": ("patched", "font-scale-1.15", [
         ("triggerApplied", True, "font scale changed"),
         ("firstActivityDestroyed", True, "test activity recreated"),
         ("passesStarted", 1, "one test pass"),
@@ -57,14 +58,18 @@ for leg, (runner, trigger, expectations) in LEGS.items():
         failed = True
         lines.append(f"| {leg} | app ran | probe result | {problem} | FAIL |")
         continue
+    if result.get("error"):
+        failed = True
+        lines.append(f"| {leg} | probe error | none | `{result['error']}` | FAIL |")
+        continue
     checks = [
         ("runner", runner, result.get("runner"), "runner variant"),
-        ("trigger", trigger, result.get("trigger"), "trigger"),
+        ("trigger", trigger, f"font-scale-{result.get('fontScaleValue')}", "trigger"),
         *[(field, expected, result.get(field), description) for field, expected, description in expectations],
         ("logcat PASS_STARTED lines", result.get("passesStarted"), pass_lines, "logcat agrees with the app's own count"),
     ]
-    if trigger == "font-scale":
-        checks.append(("applicationFontScale", True, abs(float(result.get("applicationFontScale", 0)) - 1.15) < 0.01, "application font scale is 1.15"))
+    expected_scale = float(trigger.rsplit("-", 1)[1])
+    checks.append(("applicationFontScale", True, abs(float(result.get("applicationFontScale", 0)) - expected_scale) < 0.01, f"application font scale is {expected_scale}"))
     for field, expected, observed, description in checks:
         ok = expected == observed
         failed = failed or not ok

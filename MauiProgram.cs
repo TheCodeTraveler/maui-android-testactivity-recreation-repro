@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Controls.Hosting;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.TestUtils.DeviceTests.Runners;
 using Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner;
@@ -7,10 +8,11 @@ namespace TestActivityRecreationRepro;
 
 public static class MauiProgram
 {
-	// Mirrors what AppHostBuilderExtensions.UseHeadlessRunner registers in dotnet/maui.
+	// Mirrors UseVisualRunner (which supplies the IApplication that MauiApplication.OnCreate requires) plus UseHeadlessRunner in dotnet/maui.
 	public static MauiApp CreateMauiApp()
 	{
 		var builder = MauiApp.CreateBuilder();
+		builder.UseMauiApp<App>();
 		builder.Services.AddSingleton(new TestOptions());
 		builder.Services.AddSingleton(new HeadlessRunnerOptions());
 		builder.Services.AddTransient(services => new HeadlessTestRunner(

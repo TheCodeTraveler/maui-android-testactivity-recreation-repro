@@ -26,15 +26,15 @@ install_apk() {
 }
 
 run_leg() {
-    local leg="$1" trigger="$2"
+    local leg="$1" font_scale="$2"
     local dir="$out/$leg"
     mkdir -p "$dir"
     adb shell settings put system font_scale 1.0
     adb shell am force-stop "$package"
     sleep 2
     adb logcat -c
-    echo "leg=$leg trigger=$trigger"
-    timeout 240 adb shell am instrument -w -r -e trigger "$trigger" "$instrumentation" > "$dir/instrument.txt" 2>&1
+    echo "leg=$leg font_scale=$font_scale"
+    timeout 240 adb shell am instrument -w -r -e trigger "font-scale" -e font_scale "$font_scale" "$instrumentation" > "$dir/instrument.txt" 2>&1
     echo "$?" > "$dir/instrument-exit.txt"
     adb logcat -d > "$dir/logcat.txt"
     adb logcat -d -s TestActivityRecreationRepro:I > "$dir/repro.txt"
@@ -45,12 +45,12 @@ run_leg() {
 status=0
 install_apk apks/upstream.apk "$out/install-upstream.txt" || status=1
 if [ "$status" -eq 0 ]; then
-    run_leg control none
-    run_leg bug font-scale
+    run_leg control 1.0
+    run_leg bug 1.15
 fi
 
 install_apk apks/patched.apk "$out/install-patched.txt" || status=1
 if [ "$status" -eq 0 ]; then
-    run_leg fix font-scale
+    run_leg fix 1.15
 fi
 exit "$status"

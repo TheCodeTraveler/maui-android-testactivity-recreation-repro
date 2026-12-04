@@ -9,12 +9,12 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 {
 	// Stand-in for dotnet/maui's HeadlessTestRunner. The real one runs xUnit through XHarness; the bug is in
 	// MauiTestActivity, MauiTestInstrumentation and TestWindow, so this runner only counts how often a pass starts
-	// and runs the one probe test that changes the font scale.
+	// and runs the one probe test that sets the font scale.
 	class HeadlessTestRunner
 	{
 		public const string LogTag = "TestActivityRecreationRepro";
 
-		const string FontScaleValue = "1.15";
+				static readonly TimeSpan executionContextTimeout = TimeSpan.FromSeconds(30);
 		static readonly TimeSpan recreationTimeout = TimeSpan.FromSeconds(30);
 		static readonly TimeSpan strayPassGracePeriod = TimeSpan.FromSeconds(8);
 
@@ -53,28 +53,42 @@ namespace Microsoft.Maui.TestUtils.DeviceTests.Runners.HeadlessRunner
 		async Task<string> RunProbeAsync()
 		{
 			var trigger = MauiTestInstrumentation.Current.Arguments?.GetString("trigger") ?? "none";
-			var windowBefore = TestWindow.PlatformWindow;
-			var triggerApplied = false;
-
-			if (trigger == "font-scale")
+			var fontScaleValue = MauiTestInstrumentation.Current.Arguments?.GetString("font_scale") ?? "1.0";
+			try
 			{
-				await Task.Run(() => RunShellCommand($"settings put system font_scale {FontScaleValue}"));
+				// The instrumentation assigns CurrentExecutionContext only after StartActivitySync returns, which can be after this code starts.
+				await WaitUntilAsync(() => MauiTestInstrumentation.Current.CurrentExecutionContext is not null, executionContextTimeout);
+				if (MauiTestInstrumentation.Current.CurrentExecutionContext is null)
+					throw new TimeoutException("MauiTestInstrumentation.CurrentExecutionContext was not set within 30 s.");
+
+				var windowBefore = TestWindow.PlatformWindow;
+				var triggerApplied = false;
+
+				// Both legs take this same path; the control passes the font scale that is already set, so nothing changes.
+				await Task.Run(() => RunShellCommand($"settings put system font_scale {fontScaleValue}"));
 				triggerApplied = true;
 				await WaitUntilAsync(() => windowBefore.IsDestroyed, recreationTimeout);
+
+				await Task.Delay(strayPassGracePeriod);
+
+				var windowAfter = TestWindow.PlatformWindow;
+				var fontScale = global::Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 0f;
+
+				return string.Create(CultureInfo.InvariantCulture,
+					$"{{\"runner\":\"{RunnerVariant}\",\"trigger\":\"{trigger}\",\"fontScaleValue\":\"{fontScaleValue}\",\"triggerApplied\":{Json(triggerApplied)}," +
+					$"\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
+					$"\"firstActivityDestroyed\":{Json(windowBefore.IsDestroyed)}," +
+					$"\"testWindowIsDestroyed\":{Json(windowAfter.IsDestroyed)}," +
+					$"\"testWindowIsFirstActivity\":{Json(ReferenceEquals(windowBefore, windowAfter))}," +
+					$"\"applicationFontScale\":{fontScale},\"pid\":{Process.MyPid()}}}");
 			}
-
-			await Task.Delay(strayPassGracePeriod);
-
-			var windowAfter = TestWindow.PlatformWindow;
-			var fontScale = global::Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 0f;
-
-			return string.Create(CultureInfo.InvariantCulture,
-				$"{{\"runner\":\"{RunnerVariant}\",\"trigger\":\"{trigger}\",\"triggerApplied\":{Json(triggerApplied)}," +
-				$"\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
-				$"\"firstActivityDestroyed\":{Json(windowBefore.IsDestroyed)}," +
-				$"\"testWindowIsDestroyed\":{Json(windowAfter.IsDestroyed)}," +
-				$"\"testWindowIsFirstActivity\":{Json(ReferenceEquals(windowBefore, windowAfter))}," +
-				$"\"applicationFontScale\":{fontScale},\"pid\":{Process.MyPid()}}}");
+			catch (Exception exception)
+			{
+				var message = exception.Message.Replace("\\", "\\\\").Replace("\"", "'").Replace("\n", " ").Replace("\r", " ");
+				return string.Create(CultureInfo.InvariantCulture,
+					$"{{\"runner\":\"{RunnerVariant}\",\"trigger\":\"{trigger}\",\"fontScaleValue\":\"{fontScaleValue}\",\"passesStarted\":{Volatile.Read(ref passesStarted)}," +
+					$"\"error\":\"{exception.GetType().Name}: {message}\",\"pid\":{Process.MyPid()}}}");
+			}
 		}
 
 		static string RunnerVariant =>
